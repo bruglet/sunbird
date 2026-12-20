@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Sunbird
+Name=Discord
 GenericName=Internet Messenger
 Comment=Discord Phoenix with the Sunbird plugin runtime
 Exec=sunbird %U
-Icon=io.github.bruglet.Sunbird
+Icon=discord
 StartupWMClass=com.discord.libdiscord
 Categories=Network;InstantMessaging;
 MimeType=x-scheme-handler/discord;

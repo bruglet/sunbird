@@ -179,7 +179,7 @@ def main() -> int:
 
     flatpakref = (
         "[Flatpak Ref]\n"
-        "Title=Sunbird\n"
+        "Title=Discord\n"
         f"Name={APP_ID}\n"
         "Branch=stable\n"
         f"Url={repo_url}\n"

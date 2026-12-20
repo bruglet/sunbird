@@ -94,7 +94,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: .flatpak-builder/cache
-          key: flatpak-builder-gnome51-${{ hashFiles('flatpak/io.github.bruglet.Sunbird.yml', 'flatpak/patches/**') }}
+          key: flatpak-builder-gnome51-${{ hashFiles('flatpak/io.github.bruglet.Sunbird.yml') }}
           restore-keys: |
             flatpak-builder-gnome51-
 
@@ -164,13 +164,28 @@ jobs:
             bin/wl-copy \
             bin/xsel \
             lib/libphoenix.so \
-            lib/girepository-1.0/AyatanaAppIndicator3-0.1.typelib \
             share/sunbird/discord-version \
             share/applications/io.github.bruglet.Sunbird.desktop \
             share/metainfo/io.github.bruglet.Sunbird.metainfo.xml
           do
             test -e "build-dir/files/$path" || { echo "Missing build-dir/files/$path" >&2; exit 1; }
           done
+
+          # Verify desktop branding and D-Bus tray ownership permission.
+          grep -qx 'Name=Discord' build-dir/files/share/applications/io.github.bruglet.Sunbird.desktop
+          grep -qx 'Icon=discord' build-dir/files/share/applications/io.github.bruglet.Sunbird.desktop
+          grep -qx 'org.kde.\*=own' build-dir/metadata
+
+          # Check which libcef.so runtime libraries are present in org.gnome.Platform//51 (informational).
+          flatpak build --runtime --readonly build-dir sh -c '
+            for lib in libnss3.so libnspr4.so libcups.so.2 libatk-1.0.so.0 libatk-bridge-2.0.so.0 libatspi.so.0 libgbm.so.1 libasound.so.2 libudev.so.1; do
+              if [ -e "/usr/lib/x86_64-linux-gnu/$lib" ] || (command -v ldconfig >/dev/null 2>&1 && ldconfig -p | grep -Fq "$lib"); then
+                echo "cef-lib ok: $lib"
+              else
+                echo "cef-lib MISSING: $lib"
+              fi
+            done
+          '
 
           # Verify unbrotli inside the target runtime using a deterministic test vector.
           decoded=$(printf '%s' 'iwmAc3VuYmlyZC11bmJyb3RsaS1vawoD' | base64 -d | flatpak build --runtime --readonly build-dir /app/bin/unbrotli)

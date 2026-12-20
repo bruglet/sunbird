@@ -17,9 +17,11 @@ finish-args:
   - --talk-name=org.freedesktop.ScreenSaver
   - --talk-name=org.freedesktop.secrets
   - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=org.kde.*
   - --talk-name=com.canonical.AppMenu.Registrar
+  - --talk-name=com.canonical.indicator.application
+  - --talk-name=com.canonical.Unity
   - --env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons
-  - --env=GI_TYPELIB_PATH=/app/lib/girepository-1.0:/usr/lib/x86_64-linux-gnu/girepository-1.0
 
 modules:
   - name: wl-clipboard
@@ -55,94 +57,6 @@ modules:
         tag: '1.2.1'
         commit: 8c89a9225ea898b67c5a067d1a7f8e78f0a458aa
 
-  - name: libayatana-appindicator
-    buildsystem: cmake-ninja
-    cleanup:
-      - /include
-      - /lib/pkgconfig
-      - /share/gir-1.0
-    config-opts:
-      - -DENABLE_BINDINGS_MONO=NO
-      - -DENABLE_BINDINGS_VALA=NO
-      - -DENABLE_GTKDOC=NO
-    modules:
-      - name: intltool
-        cleanup:
-          - '*'
-        sources:
-          - type: archive
-            url: https://sources.suse.com/SUSE:SLE-15-SP7:Update:BCI/000product/ca527df4d03bf96a67854a8ed2f0c64b/INCLUDED/SUSE:SLE-15-SP6:GA::intltool::45f77273c3f2ef792fa697b444183beb/intltool-0.51.0.tar.gz
-            mirror-urls:
-              - https://mirror-hk.koddos.net/lfs/lfs-packages/12.0/intltool-0.51.0.tar.gz
-              - https://gstreamer.freedesktop.org/src/mirror/intltool-0.51.0.tar.gz
-              - https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar.gz
-            sha256: 67c74d94196b153b774ab9f89b2fa6c6ba79352407037c8c14d5aeb334e959cd
-          - type: patch
-            path: patches/intltool-perl5.26-regex-fixes.patch
-
-      - name: libdbusmenu
-        buildsystem: autotools
-        build-options:
-          cflags: -Wno-error -std=gnu11
-        cleanup:
-          - '*.la'
-          - /include
-          - /lib/pkgconfig
-          - /libexec
-          - /share/doc
-          - /share/gtk-doc
-        config-opts:
-          - --with-gtk=3
-          - --disable-dumper
-          - --disable-static
-          - --disable-tests
-          - --disable-gtk-doc
-          - --enable-introspection=no
-          - --disable-vala
-        sources:
-          - type: archive
-            url: https://sources.suse.com/SUSE:SLFO:Main:Build/libdbusmenu/a5b3e4717f09f90f9cd5568a5f933e8d/libdbusmenu-16.04.0.tar.gz
-            mirror-urls:
-              - https://mirror.math.princeton.edu/pub/frugalware/frugalware-2.1/source/xlib/libdbusmenu/libdbusmenu-16.04.0.tar.gz
-              - https://ftp.fr.openbsd.org/pub/OpenBSD/distfiles/libdbusmenu-16.04.0.tar.gz
-              - https://launchpad.net/libdbusmenu/16.04/16.04.0/+download/libdbusmenu-16.04.0.tar.gz
-            sha256: b9cc4a2acd74509435892823607d966d424bd9ad5d0b00938f27240a1bfa878a
-          - type: patch
-            path: patches/0001-Fix-HAVE_VALGRIND-AM_CONDITIONAL.patch
-
-      - name: ayatana-ido
-        buildsystem: cmake-ninja
-        cleanup:
-          - /include
-          - /lib/pkgconfig
-        config-opts:
-          - -DENABLE_INTROSPECTION=OFF
-        sources:
-          - type: git
-            url: https://github.com/AyatanaIndicators/ayatana-ido.git
-            tag: 0.10.4
-            commit: f968079b09e2310fefc3fc307359025f1c74b3eb
-          - type: patch
-            path: patches/0001-Make-introspection-configurable.patch
-
-      - name: libayatana-indicator
-        buildsystem: cmake-ninja
-        cleanup:
-          - /include
-          - /lib/pkgconfig
-          - /libexec
-          - /share
-        sources:
-          - type: git
-            url: https://github.com/AyatanaIndicators/libayatana-indicator.git
-            tag: 0.9.5
-            commit: 0db7877be8c61953b50540183d5932ab159181f1
-    sources:
-      - type: git
-        url: https://github.com/AyatanaIndicators/libayatana-appindicator.git
-        tag: 0.6.1
-        commit: 836356daa20c833cbc051c77c6b4f97c94de5e61
-
   - name: sunbird-unbrotli
     buildsystem: simple
     build-commands:
@@ -163,8 +77,6 @@ modules:
       - install -Dm644 discord-version /app/share/sunbird/discord-version
       - install -Dm644 pins.json /app/share/sunbird/pins.json
       - install -Dm644 io.github.bruglet.Sunbird.desktop /app/share/applications/io.github.bruglet.Sunbird.desktop
-      - install -Dm644 io.github.bruglet.Sunbird.svg /app/share/icons/hicolor/scalable/apps/io.github.bruglet.Sunbird.svg
-      - install -Dm644 tools.sunbird.Sunbird.png /app/share/icons/hicolor/64x64/apps/io.github.bruglet.Sunbird.png
       - install -Dm644 io.github.bruglet.Sunbird.metainfo.xml /app/share/metainfo/io.github.bruglet.Sunbird.metainfo.xml
       - install -Dm644 LICENSE /app/share/licenses/io.github.bruglet.Sunbird/LICENSE-EUPL-1.2
     sources:
@@ -195,10 +107,6 @@ modules:
         path: pins.json
       - type: file
         path: io.github.bruglet.Sunbird.desktop
-      - type: file
-        path: io.github.bruglet.Sunbird.svg
-      - type: file
-        path: tools.sunbird.Sunbird.png
       - type: file
         path: io.github.bruglet.Sunbird.metainfo.xml
       - type: file
