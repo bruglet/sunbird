@@ -24,6 +24,9 @@ finish-args:
 modules:
   - name: wl-clipboard
     buildsystem: meson
+    config-opts:
+      - -Dzshcompletiondir=no
+      - -Dfishcompletiondir=no
     cleanup:
       - /share/man
       - /share/bash-completion
