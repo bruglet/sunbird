@@ -166,6 +166,7 @@ jobs:
             lib/libphoenix.so \
             share/sunbird/discord-version \
             share/applications/io.github.bruglet.Sunbird.desktop \
+            share/icons/hicolor/scalable/apps/io.github.bruglet.Sunbird.svg \
             share/metainfo/io.github.bruglet.Sunbird.metainfo.xml
           do
             test -e "build-dir/files/$path" || { echo "Missing build-dir/files/$path" >&2; exit 1; }

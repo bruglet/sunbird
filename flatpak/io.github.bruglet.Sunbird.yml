@@ -77,6 +77,7 @@ modules:
       - install -Dm644 discord-version /app/share/sunbird/discord-version
       - install -Dm644 pins.json /app/share/sunbird/pins.json
       - install -Dm644 io.github.bruglet.Sunbird.desktop /app/share/applications/io.github.bruglet.Sunbird.desktop
+      - install -Dm644 io.github.bruglet.Sunbird.svg /app/share/icons/hicolor/scalable/apps/io.github.bruglet.Sunbird.svg
       - install -Dm644 io.github.bruglet.Sunbird.metainfo.xml /app/share/metainfo/io.github.bruglet.Sunbird.metainfo.xml
       - install -Dm644 LICENSE /app/share/licenses/io.github.bruglet.Sunbird/LICENSE-EUPL-1.2
     sources:
@@ -107,6 +108,8 @@ modules:
         path: pins.json
       - type: file
         path: io.github.bruglet.Sunbird.desktop
+      - type: file
+        path: io.github.bruglet.Sunbird.svg
       - type: file
         path: io.github.bruglet.Sunbird.metainfo.xml
       - type: file
