@@ -173,7 +173,7 @@ jobs:
           done
 
           # Verify unbrotli inside the target runtime using a deterministic test vector.
-          decoded=$(printf '%s' 'iwmAc3VuYmlyZC11bmJyb3RsaS1vawoD' | base64 -d | flatpak-builder --run build-dir flatpak/io.github.bruglet.Sunbird.yml /app/bin/unbrotli)
+          decoded=$(printf '%s' 'iwmAc3VuYmlyZC11bmJyb3RsaS1vawoD' | base64 -d | flatpak-builder --disable-rofiles-fuse --run build-dir flatpak/io.github.bruglet.Sunbird.yml /app/bin/unbrotli)
           test "$decoded" = "sunbird-unbrotli-ok" || { echo "Unexpected unbrotli output: $decoded" >&2; exit 1; }
 
           # Verify GPG signature and .flatpakrepo metadata against the local OSTree repo.
