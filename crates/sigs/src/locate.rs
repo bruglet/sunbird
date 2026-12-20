@@ -40,6 +40,8 @@ pub mod serde_layout;
 #[cfg(desktop_locators)]
 pub mod debug_layout;
 #[cfg(desktop_locators)]
+pub mod folds;
+#[cfg(desktop_locators)]
 pub mod folder_icon;
 #[cfg(desktop_locators)]
 pub mod elements;
@@ -77,6 +79,8 @@ pub mod media_viewer;
 pub mod message;
 #[cfg(desktop_locators)]
 pub mod message_fade;
+#[cfg(desktop_locators)]
+pub mod message_toolbar;
 #[cfg(desktop_locators)]
 pub mod modal;
 pub mod menu;
@@ -978,6 +982,20 @@ pub const LOCATORS: &[Locator] = &[
          }
       },
    },
+   #[cfg(x86_desktop)]
+   Locator {
+      name:     "server dropdown",
+      families: DESKTOP,
+      run:      |ix| {
+         on_profiles_target(ix, || {
+            let item = menu::message_context_menu(ix)?.layout.size;
+            let Some(items) = menu::target_menus(ix, item)?.guild?.items else {
+               return Ok("legacy server menu has no separate dropdown items".to_owned());
+            };
+            menu::server_dropdown(ix, items.new).map(|found| format!("{found:x?}"))
+         })
+      },
+   },
    #[cfg(desktop_locators)]
    Locator {
       name:     "target context menus",
@@ -1630,7 +1648,7 @@ pub const LOCATORS: &[Locator] = &[
                hookable(ix, found.image)?,
                hookable(ix, found.svg)?,
                hookable(ix, found.quad)?,
-               (found.subject, found.shape)
+               (found.subject, found.shape, found.clips)
             ))
          })
       },
@@ -1992,6 +2010,36 @@ pub const LOCATORS: &[Locator] = &[
    },
    #[cfg(desktop_locators)]
    Locator {
+      name:     "message folds",
+      families: DESKTOP,
+      run:      |ix| on_profiles_target(ix, || folds::folds(ix).map(|found| format!("{found:x?}"))),
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "message toolbar",
+      families: DESKTOP,
+      run:      |ix| {
+         on_profiles_target(ix, || {
+            let header = header::message_header(ix)?;
+            message_toolbar::message_toolbar(ix, header.child_node)
+               .map(|found| format!("{found:x?}"))
+         })
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "media viewer opener",
+      families: DESKTOP,
+      run:      |ix| {
+         on_profiles_target(ix, || {
+            let found = media_viewer::opener(ix, &media_viewer::avatar_viewer(ix)?)?;
+            Ok(format!("{found:x?}"))
+         })
+      },
+   },
+
+   #[cfg(desktop_locators)]
+   Locator {
       name:     "media viewer zoom",
       families: DESKTOP,
       run:      |ix| on_profiles_target(ix, || hookable(ix, media_viewer::set_zoom(ix)?)),
@@ -2131,6 +2179,19 @@ pub const LOCATORS: &[Locator] = &[
    },
    #[cfg(desktop_locators)]
    Locator {
+      name:     "server list tooltips",
+      families: DESKTOP,
+      run:      |ix| {
+         let found = rail::tooltips(ix)?;
+         Ok(found
+            .iter()
+            .map(|found| format!("{:#x} placed by {}", found.entry, found.placement))
+            .collect::<Vec<_>>()
+            .join(", "))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
       name:     "folder toggle",
       families: DESKTOP,
       run:      |ix| {
@@ -2219,8 +2280,12 @@ pub const LOCATORS: &[Locator] = &[
          let inlined = found
             .publish_site
             .map_or_else(String::new, |site| format!(" (render call {site:#x})"));
+         let handle = found
+            .handle
+            .map_or_else(|| Ok("inlined".to_owned()), |at| hookable(ix, at))?;
          Ok(format!(
-            "width {}, column {} (call {:#x}), publish {}{inlined}, {gate}, rail {:#x}",
+            "width {}, column {} (call {:#x}), publish {}{inlined}, {gate}, rail {:#x}, handle \
+             {handle}",
             hookable(ix, found.width)?,
             hookable(ix, found.column)?,
             found.column_site,
