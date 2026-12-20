@@ -121,6 +121,8 @@ pub mod svg;
 #[cfg(desktop_locators)]
 pub mod stream;
 #[cfg(desktop_locators)]
+pub mod stream_source;
+#[cfg(desktop_locators)]
 pub mod user_link;
 #[cfg(desktop_locators)]
 pub mod user_panel;
@@ -862,6 +864,32 @@ pub const LOCATORS: &[Locator] = &[
             hookable(ix, join)?;
          }
          Ok(format!("{found:x?}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "go live controls",
+      families: DESKTOP,
+      run:      |ix| {
+         // Go Live is only wired up and tested on Windows so far.
+         if ix.isa != (crate::index::Isa::X86_64 { win64: true }) {
+            return Ok("Windows x86-64 only".to_owned());
+         }
+         stream_source::controls(ix).map(|found| format!("{found:x?}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "stream source",
+      families: DESKTOP,
+      run:      |ix| {
+         // Only the Windows shim exists so far.
+         if ix.isa != (crate::index::Isa::X86_64 { win64: true }) {
+            return Ok("Windows x86-64 only".to_owned());
+         }
+         stream_source::op(ix)
+            .and_then(|op| hookable(ix, op))
+            .map(|op| format!("op {op}"))
       },
    },
    #[cfg(desktop_locators)]
@@ -1832,6 +1860,25 @@ pub const LOCATORS: &[Locator] = &[
          sounds::play(ix)
             .and_then(|play| hookable(ix, play))
             .map(|play| format!("play {play}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
+      name:     "bundled sounds",
+      families: DESKTOP,
+      run:      |ix| {
+         let Some(bundled) = sounds::bundled(ix)? else {
+            return Ok("names listed alone, no table to hook".to_owned());
+         };
+         let names = sounds::names(ix.image, &bundled).unwrap_or_default();
+         Ok(format!(
+            "lookup {}, {} at {:#x} ({} .. {})",
+            hookable(ix, bundled.lookup)?,
+            bundled.count,
+            bundled.table,
+            names.first().unwrap_or(&""),
+            names.last().unwrap_or(&"")
+         ))
       },
    },
    #[cfg(desktop_locators)]

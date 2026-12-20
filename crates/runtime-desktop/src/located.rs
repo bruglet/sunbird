@@ -388,6 +388,9 @@ pub static VOICE_CONTROLS: Locator<locate::voice_controls::VoiceControls> =
    Locator::new("voice_controls::voice_controls", |ix| {
       locate::voice_controls::voice_controls(ix)
    });
+#[cfg(all(windows, x86_desktop))]
+pub static GO_LIVE_CONTROLS: Locator<locate::stream_source::StreamControls> =
+   Locator::new("stream_source::controls", |ix| locate::stream_source::controls(ix));
 pub static USER_SETTINGS_SET: Locator<usize> =
    Locator::new("settings::user_settings_set", |ix| {
       phoenix_sigs::locate::settings::user_settings_set(ix)
@@ -509,7 +512,7 @@ pub static NODE_STYLE: Locator<usize> = Locator::new("header::node_style", |ix| 
    locate::header::node_style(
       ix,
       &HEADER_TEXT.get(ix)?,
-      GPUI_LAYOUTS.get(ix)?.style.display,
+      GPUI_LAYOUTS.get(ix)?.style.text_color,
    )
 });
 pub static HEADER_TEXT: Locator<locate::header::NodeText> =
@@ -608,6 +611,8 @@ pub fn prefetch(ix: &LazyIndex<'_>) {
       &MANA_THEME,
       &MARK_READ,
       &VOICE_CONTROLS,
+      #[cfg(all(windows, x86_desktop))]
+      &GO_LIVE_CONTROLS,
       &BUILTIN_TABLE,
       &BUILTIN_CODE,
       &SUBMIT,

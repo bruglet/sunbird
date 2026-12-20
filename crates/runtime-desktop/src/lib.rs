@@ -24,6 +24,7 @@ mod context_menu;
 mod counts;
 #[cfg(any(x86_desktop, target_os = "macos"))]
 mod ctrl_enter;
+mod custom_sounds;
 mod discord;
 mod discord_pins;
 #[cfg(any(windows, target_os = "linux"))] mod discord_prompt;
@@ -65,6 +66,7 @@ mod headers;
 mod health;
 mod holds;
 mod icons;
+mod idle_timeout;
 mod js;
 #[cfg(target_os = "macos")]
 mod krisp;
@@ -112,6 +114,8 @@ mod spotify;
 mod staff;
 mod sticker;
 mod stream;
+#[cfg(all(windows, x86_desktop))]
+mod stream_source;
 mod super_reactions;
 #[cfg(target_os = "linux")]
 mod titlebar;
@@ -182,6 +186,7 @@ use phoenix_runtime::{
    Platform,
    Plugin,
    ShortcutSpec,
+   SoundSource,
    Started,
    ThemeInfo,
    Tweak,
@@ -566,6 +571,8 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    feature("user_settings", || user_settings::install(&ix));
    #[cfg(any(x86_desktop, target_os = "macos"))]
    feature("voice", || voice::install(&ix));
+   #[cfg(all(windows, x86_desktop))]
+   feature("go_live_controls", || stream_source::install(&ix));
    #[cfg(any(x86_desktop, target_os = "macos"))]
    feature("mark_read", || read_state::install(&ix));
    #[cfg(any(x86_desktop, target_os = "macos"))]
@@ -623,6 +630,8 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    #[cfg(any(x86_desktop, arm64_desktop))]
    feature("voice_join", || voice_join::install(&image, &ix));
    feature("stream", || stream::install(&image, &ix));
+   #[cfg(all(windows, target_arch = "x86_64"))]
+   feature("stream_source", || stream_source::install_sound(&image, &ix));
    feature("codecs", || codecs::install(&image, &ix));
    #[cfg(all(target_os = "linux", x86_desktop))]
    feature("wheel", || wheel::install(&image, &ix));
@@ -632,6 +641,9 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    feature("call_idle_dm", || call_idle::install_dm(&image, &ix));
    feature("call_idle_afk", || call_idle::install_guild_afk(&image, &ix));
    feature("sound_volume", || sound_volume::install(&image, &ix));
+   feature("custom_sounds", || custom_sounds::install(&image, &ix));
+   #[cfg(windows)]
+   feature("idle_timeout", idle_timeout::windows::install);
    feature("gpui_font", || gpui_font::install(&image, &ix));
    feature("mana_theme", || mana_theme::install(&image, &ix));
    feature("gpui_theme", || gpui_theme::install(&image, &ix));
@@ -947,6 +959,26 @@ impl Platform for Desktop {
       voice::run(action)
    }
 
+   #[cfg(all(windows, x86_desktop))]
+   fn share_screen(&self, source: &str, sound: Option<bool>) -> Result<(), DiscordError> {
+      stream_source::share(source, sound)
+   }
+
+   #[cfg(all(windows, x86_desktop))]
+   fn stop_stream(&self, key: &str) -> Result<(), DiscordError> {
+      stream_source::stop(key)
+   }
+
+   #[cfg(all(windows, x86_desktop))]
+   fn last_share(&self) -> Option<phoenix_runtime::Share> {
+      stream_source::last_share()
+   }
+
+   #[cfg(all(windows, x86_desktop))]
+   fn share_sources(&self) -> Result<phoenix_runtime::ShareSources, DiscordError> {
+      Ok(stream_source::sources())
+   }
+
    fn front_account(&self) -> FrontAccount {
       // Discord's own record of the account switched to last, a file it
       // writes on every switch. Asking a client instead runs Discord's
@@ -1095,6 +1127,36 @@ impl Platform for Desktop {
 
    fn remove_shortcut(&self, id: u64) {
       shortcuts::release_wasm(id);
+   }
+
+   #[cfg(target_os = "windows")]
+   fn add_global_shortcut(&self, id: u64, shortcut: ShortcutSpec) -> Result<(), UiRefusal> {
+      shortcuts::global::hold(shortcuts::global::Holder::Wasm(id), shortcut).map_err(|refused| {
+         match refused {
+            shortcuts::global::Refused::UnknownKey => UiRefusal::NotFoundInThisBuild,
+            shortcuts::global::Refused::Unhooked => UiRefusal::Failed,
+         }
+      })
+   }
+
+   #[cfg(target_os = "windows")]
+   fn remove_global_shortcut(&self, id: u64) {
+      shortcuts::global::release(shortcuts::global::Holder::Wasm(id));
+   }
+
+   #[cfg(target_os = "windows")]
+   fn record_shortcut(
+      &self,
+      owner: &str,
+      timeout: std::time::Duration,
+   ) -> Result<phoenix_runtime::ShortcutWait, UiRefusal> {
+      let armed = shortcuts::global::arm(owner, timeout).map_err(|_| UiRefusal::Failed)?;
+      Ok(Box::new(move || armed.wait()))
+   }
+
+   #[cfg(target_os = "windows")]
+   fn cancel_shortcut_recording(&self, owner: &str) {
+      shortcuts::global::cancel(owner);
    }
 
    fn user_panels(&self) -> Result<(), UiRefusal> {
@@ -1283,6 +1345,7 @@ impl Platform for Desktop {
          Tweak::QuickReactions(count) => Hold::QuickReactions(count),
          Tweak::StreamCodecs(options) => return phoenix_runtime::codecs::take(options),
          Tweak::SoundVolume(percent) => Hold::SoundVolume(percent),
+         Tweak::IdleTimeout(minutes) => Hold::IdleTimeout(minutes),
          Tweak::NoHaptics => return Err(UiRefusal::NotOnThisPlatform),
          Tweak::NoF1 => Hold::NoF1,
       };
@@ -1310,6 +1373,23 @@ impl Platform for Desktop {
          Holding::StreamCodecs(id) => phoenix_runtime::codecs::release(id),
          Holding::Tweak(id) | Holding::Hidden(id) => holds::release(id),
       }
+   }
+
+   fn sounds(&self) -> Result<Vec<String>, UiRefusal> {
+      custom_sounds::names().ok_or(UiRefusal::NotFoundInThisBuild)
+   }
+
+   fn replace_sound(
+      &self,
+      plugin: &str,
+      name: &str,
+      source: SoundSource,
+   ) -> Result<Holding, UiRefusal> {
+      custom_sounds::replace(plugin, name, source)
+   }
+
+   fn import_sound(&self, _plugin: &str, name: &str) -> Result<bool, UiRefusal> {
+      custom_sounds::import(name)
    }
 
    fn pickers(&self, picker: Picker, on: bool) {
