@@ -1,0 +1,200 @@
+id: io.github.bruglet.Sunbird
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: sunbird
+separate-locales: false
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=x11
+  - --socket=pulseaudio
+  - --device=all
+  - --filesystem=xdg-run/pipewire-0
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.ScreenSaver
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=com.canonical.AppMenu.Registrar
+  - --env=XCURSOR_PATH=/run/host/user-share/icons:/run/host/share/icons
+  - --env=GI_TYPELIB_PATH=/app/lib/girepository-1.0:/usr/lib/x86_64-linux-gnu/girepository-1.0
+
+modules:
+  - name: wl-clipboard
+    buildsystem: meson
+    cleanup:
+      - /share/man
+      - /share/bash-completion
+      - /share/fish
+      - /share/zsh
+    sources:
+      - type: git
+        url: https://github.com/bugaevc/wl-clipboard.git
+        tag: v2.3.0
+        commit: 67a7b937895bceec1ae5ccebb10216f63f70ca1b
+
+  - name: xclip
+    buildsystem: simple
+    build-commands:
+      - autoreconf -fiv
+      - ./configure --prefix=/app
+      - make -j$FLATPAK_BUILDER_N_JOBS
+      - make install
+    cleanup:
+      - /share/man
+    sources:
+      - type: git
+        url: https://github.com/astrand/xclip.git
+        tag: '0.13'
+        commit: 9aa7090c3b8b437c6489edca32ae43d82e0c1281
+
+  - name: libayatana-appindicator
+    buildsystem: cmake-ninja
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /share/gir-1.0
+    config-opts:
+      - -DENABLE_BINDINGS_MONO=NO
+      - -DENABLE_BINDINGS_VALA=NO
+      - -DENABLE_GTKDOC=NO
+    modules:
+      - name: intltool
+        cleanup:
+          - '*'
+        sources:
+          - type: archive
+            url: https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar.gz
+            mirror-urls:
+              - https://sources.suse.com/SUSE:SLE-15-SP7:Update:BCI/000product/ca527df4d03bf96a67854a8ed2f0c64b/INCLUDED/SUSE:SLE-15-SP6:GA::intltool::45f77273c3f2ef792fa697b444183beb/intltool-0.51.0.tar.gz
+              - https://mirror-hk.koddos.net/lfs/lfs-packages/12.0/intltool-0.51.0.tar.gz
+              - https://gstreamer.freedesktop.org/src/mirror/intltool-0.51.0.tar.gz
+            sha256: 67c74d94196b153b774ab9f89b2fa6c6ba79352407037c8c14d5aeb334e959cd
+          - type: patch
+            path: patches/intltool-perl5.26-regex-fixes.patch
+
+      - name: libdbusmenu
+        buildsystem: autotools
+        build-options:
+          cflags: -Wno-error -std=gnu11
+        cleanup:
+          - '*.la'
+          - /include
+          - /lib/pkgconfig
+          - /libexec
+          - /share/doc
+          - /share/gtk-doc
+        config-opts:
+          - --with-gtk=3
+          - --disable-dumper
+          - --disable-static
+          - --disable-tests
+          - --disable-gtk-doc
+          - --enable-introspection=no
+          - --disable-vala
+        sources:
+          - type: archive
+            url: https://launchpad.net/libdbusmenu/16.04/16.04.0/+download/libdbusmenu-16.04.0.tar.gz
+            mirror-urls:
+              - https://sources.suse.com/SUSE:SLFO:Main:Build/libdbusmenu/a5b3e4717f09f90f9cd5568a5f933e8d/libdbusmenu-16.04.0.tar.gz
+              - https://mirror.math.princeton.edu/pub/frugalware/frugalware-2.1/source/xlib/libdbusmenu/libdbusmenu-16.04.0.tar.gz
+              - https://ftp.fr.openbsd.org/pub/OpenBSD/distfiles/libdbusmenu-16.04.0.tar.gz
+            sha256: b9cc4a2acd74509435892823607d966d424bd9ad5d0b00938f27240a1bfa878a
+          - type: patch
+            path: patches/0001-Fix-HAVE_VALGRIND-AM_CONDITIONAL.patch
+
+      - name: ayatana-ido
+        buildsystem: cmake-ninja
+        cleanup:
+          - /include
+          - /lib/pkgconfig
+        config-opts:
+          - -DENABLE_INTROSPECTION=OFF
+        sources:
+          - type: git
+            url: https://github.com/AyatanaIndicators/ayatana-ido.git
+            tag: 0.10.4
+            commit: f968079b09e2310fefc3fc307359025f1c74b3eb
+          - type: patch
+            path: patches/0001-Make-introspection-configurable.patch
+
+      - name: libayatana-indicator
+        buildsystem: cmake-ninja
+        cleanup:
+          - /include
+          - /lib/pkgconfig
+          - /libexec
+          - /share
+        sources:
+          - type: git
+            url: https://github.com/AyatanaIndicators/libayatana-indicator.git
+            tag: 0.9.5
+            commit: 0db7877be8c61953b50540183d5932ab159181f1
+    sources:
+      - type: git
+        url: https://github.com/AyatanaIndicators/libayatana-appindicator.git
+        tag: 0.6.1
+        commit: 836356daa20c833cbc051c77c6b4f97c94de5e61
+
+  - name: sunbird-unbrotli
+    buildsystem: simple
+    build-commands:
+      - gcc -O2 -Wall -Wextra unbrotli.c -lbrotlidec -o /app/bin/unbrotli
+    sources:
+      - type: file
+        path: unbrotli.c
+
+  - name: sunbird
+    buildsystem: simple
+    build-options:
+      no-debuginfo: true
+      strip: false
+    build-commands:
+      - install -Dm755 apply_extra /app/bin/apply_extra
+      - install -Dm755 sunbird.sh /app/bin/sunbird
+      - install -Dm755 libphoenix.so /app/lib/libphoenix.so
+      - install -Dm644 discord-version /app/share/sunbird/discord-version
+      - install -Dm644 pins.json /app/share/sunbird/pins.json
+      - install -Dm644 io.github.bruglet.Sunbird.desktop /app/share/applications/io.github.bruglet.Sunbird.desktop
+      - install -Dm644 io.github.bruglet.Sunbird.svg /app/share/icons/hicolor/scalable/apps/io.github.bruglet.Sunbird.svg
+      - install -Dm644 tools.sunbird.Sunbird.png /app/share/icons/hicolor/64x64/apps/io.github.bruglet.Sunbird.png
+      - install -Dm644 io.github.bruglet.Sunbird.metainfo.xml /app/share/metainfo/io.github.bruglet.Sunbird.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/io.github.bruglet.Sunbird/LICENSE-EUPL-1.2
+    sources:
+      # BEGIN: auto-updated discord-phoenix extra-data
+      - type: extra-data
+        filename: discord-phoenix.distro
+        only-arches:
+          - x86_64
+        url: https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101321/full.distro
+        sha256: 50cbc79631bd1f426f01b775333c0c2d579aa4e565c227d8bbb5fe38c6128577
+        size: 319987307
+      # END: auto-updated discord-phoenix extra-data
+      # BEGIN: auto-updated libphoenix loader
+      - type: file
+        dest-filename: libphoenix.so
+        only-arches:
+          - x86_64
+        url: https://github.com/sunbird-tools/sunbird/releases/download/v0.8.5/libphoenix-linux-x86_64.so
+        sha256: fb9db6669423ca03dccc7f23f437d2c698cccb443d666570ad1a56ef04948658
+      # END: auto-updated libphoenix loader
+      - type: file
+        path: apply_extra
+      - type: file
+        path: sunbird.sh
+      - type: file
+        path: discord-version
+      - type: file
+        path: pins.json
+      - type: file
+        path: io.github.bruglet.Sunbird.desktop
+      - type: file
+        path: io.github.bruglet.Sunbird.svg
+      - type: file
+        path: ../crates/ui-desktop/src/tools.sunbird.Sunbird.png
+      - type: file
+        path: io.github.bruglet.Sunbird.metainfo.xml
+      - type: file
+        path: ../LICENSE

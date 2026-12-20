@@ -1,0 +1,132 @@
+name: Sync Upstream Sunbird
+
+on:
+  schedule:
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+
+      - name: Merge upstream main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_TITLE: Upstream sync needs attention
+        run: |
+          set -eu
+
+          report_issue() {
+            body="$1"
+            existing=$(gh issue list \
+              --state open \
+              --search "\"${ISSUE_TITLE}\" in:title" \
+              --json number,title \
+              --jq '.[] | select(.title == "Upstream sync needs attention") | .number' | head -n 1 || true)
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "$body"
+            else
+              gh issue create --title "$ISSUE_TITLE" --body "$body"
+            fi
+          }
+
+          close_issue() {
+            existing=$(gh issue list \
+              --state open \
+              --search "\"${ISSUE_TITLE}\" in:title" \
+              --json number,title \
+              --jq '.[] | select(.title == "Upstream sync needs attention") | .number' | head -n 1 || true)
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "Upstream sync completed cleanly on commit $(git rev-parse --short HEAD)."
+            fi
+          }
+
+          git remote add upstream https://github.com/sunbird-tools/sunbird.git
+          git fetch upstream main
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream/main."
+            close_issue
+            exit 0
+          fi
+
+          upstream_sha=$(git rev-parse --short upstream/main)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          if ! git merge --no-edit -m "chore: merge upstream sunbird-tools/sunbird main" upstream/main; then
+            conflicts=$(git diff --name-only --diff-filter=U || true)
+            git merge --abort || true
+            report_issue "$(cat <<EOF
+          Automatic merge from \`sunbird-tools/sunbird\` \`main\` (\`${upstream_sha}\`) failed due to merge conflicts.
+
+          Conflicting files:
+          \`\`\`
+          ${conflicts:-"(none reported)"}
+          \`\`\`
+
+          Resolve manually:
+          \`\`\`sh
+          git fetch upstream main
+          git merge upstream/main
+          # resolve conflicts, then:
+          git commit
+          git push origin main
+          \`\`\`
+          EOF
+          )"
+            exit 1
+          fi
+
+          if ! push_err=$(git push origin HEAD:main 2>&1); then
+            workflow_changes=$(git diff --name-only HEAD^1 HEAD -- .github/workflows || true)
+            if [ -n "$workflow_changes" ]; then
+              cause="Upstream modified workflow files under \`.github/workflows/\`, which GitHub's default \`GITHUB_TOKEN\` cannot push without a PAT carrying \`workflows: write\` (\`UPSTREAM_SYNC_TOKEN\`)."
+              files_block="Changed workflow files:
+          \`\`\`
+          ${workflow_changes}
+          \`\`\`"
+            else
+              cause="\`git push origin HEAD:main\` was rejected."
+              files_block="Push output:
+          \`\`\`
+          ${push_err}
+          \`\`\`"
+            fi
+            report_issue "$(cat <<EOF
+          Merged \`sunbird-tools/sunbird\` \`main\` (\`${upstream_sha}\`) cleanly, but pushing to \`origin/main\` failed.
+
+          ${cause}
+
+          ${files_block}
+
+          To resolve:
+          - Add a PAT with \`contents: write\` and \`workflows: write\` as the \`UPSTREAM_SYNC_TOKEN\` secret, **or**
+          - Sync manually:
+          \`\`\`sh
+          git fetch upstream main
+          git merge upstream/main
+          git push origin main
+          \`\`\`
+          EOF
+          )"
+            exit 1
+          fi
+
+          close_issue
+          echo "Merged and pushed upstream/main ($upstream_sha)."

@@ -1,0 +1,219 @@
+name: Flatpak Build and Pages Deploy
+
+on:
+  schedule:
+    - cron: '45 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - flatpak/**
+      - .github/workflows/flatpak.yml
+
+concurrency:
+  group: flatpak-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  check-updates:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.decide.outputs.should_build }}
+      sha: ${{ steps.decide.outputs.sha }}
+      discord_version: ${{ steps.pins.outputs.discord_version }}
+      sunbird_release: ${{ steps.pins.outputs.sunbird_release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: true
+
+      - id: pins
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 flatpak/update-pins.py
+
+      - name: Commit updated pins
+        if: steps.pins.outputs.changed == 'true'
+        env:
+          DISCORD_VERSION: ${{ steps.pins.outputs.discord_version }}
+          SUNBIRD_RELEASE: ${{ steps.pins.outputs.sunbird_release }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add \
+            flatpak/pins.json \
+            flatpak/discord-version \
+            flatpak/io.github.bruglet.Sunbird.yml \
+            flatpak/io.github.bruglet.Sunbird.metainfo.xml
+          git commit -m "chore(flatpak): bump discord ${DISCORD_VERSION} / sunbird ${SUNBIRD_RELEASE}"
+          git push origin HEAD:main
+
+      - id: decide
+        env:
+          CHANGED: ${{ steps.pins.outputs.changed }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          pages_live=false
+          if curl -fsI https://bruglet.github.io/sunbird/repo/summary >/dev/null 2>&1; then
+            pages_live=true
+          fi
+          should_build=false
+          if [ "$EVENT_NAME" != "schedule" ] || [ "$CHANGED" = "true" ] || [ "$pages_live" = "false" ]; then
+            should_build=true
+          fi
+          echo "pages_live=$pages_live changed=$CHANGED event=$EVENT_NAME should_build=$should_build"
+          echo "should_build=$should_build" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check-updates
+    if: needs.check-updates.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check-updates.outputs.sha }}
+          persist-credentials: false
+
+      - name: Mark workspace safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Cache flatpak-builder state
+        uses: actions/cache@v4
+        with:
+          path: .flatpak-builder/cache
+          key: flatpak-builder-gnome51-${{ hashFiles('flatpak/io.github.bruglet.Sunbird.yml', 'flatpak/patches/**') }}
+          restore-keys: |
+            flatpak-builder-gnome51-
+
+      - name: Validate AppStream metainfo
+        run: appstreamcli validate --no-net flatpak/io.github.bruglet.Sunbird.metainfo.xml
+
+      - name: Import GPG signing key
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+          FLATPAK_GPG_ID: ${{ secrets.FLATPAK_GPG_ID }}
+        run: |
+          if [ -z "$FLATPAK_GPG_KEY" ] || [ -z "$FLATPAK_GPG_ID" ]; then
+            echo "Missing FLATPAK_GPG_KEY or FLATPAK_GPG_ID secret" >&2
+            exit 1
+          fi
+          GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          printf '%s\n' "$FLATPAK_GPG_KEY" | gpg --homedir "$GNUPGHOME" --batch --import
+          gpg --homedir "$GNUPGHOME" --batch --list-secret-keys "$FLATPAK_GPG_ID" >/dev/null
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+
+      - name: Build Flatpak and export OSTree repo
+        env:
+          FLATPAK_GPG_ID: ${{ secrets.FLATPAK_GPG_ID }}
+        run: |
+          mkdir -p site/repo
+          flatpak-builder \
+            --force-clean \
+            --sandbox \
+            --user \
+            --ccache \
+            --repo=site/repo \
+            --default-branch=stable \
+            --gpg-sign="$FLATPAK_GPG_ID" \
+            --gpg-homedir="$GNUPGHOME" \
+            build-dir \
+            flatpak/io.github.bruglet.Sunbird.yml
+          flatpak build-update-repo \
+            --prune \
+            --generate-static-deltas \
+            --gpg-sign="$FLATPAK_GPG_ID" \
+            --gpg-homedir="$GNUPGHOME" \
+            --title="Sunbird Flatpak Repository" \
+            --comment="Unofficial self-updating Flatpak repository for Discord Phoenix + Sunbird" \
+            --homepage="https://github.com/bruglet/sunbird" \
+            site/repo
+
+      - name: Generate GitHub Pages metadata
+        env:
+          FLATPAK_GPG_ID: ${{ secrets.FLATPAK_GPG_ID }}
+        run: |
+          python3 flatpak/generate-pages.py \
+            --site-dir site \
+            --gpg-homedir "$GNUPGHOME" \
+            --gpg-id "$FLATPAK_GPG_ID" \
+            --pins flatpak/pins.json \
+            --pages-url https://bruglet.github.io/sunbird
+
+      - name: Verify built app and signed repository
+        run: |
+          set -eu
+          for path in \
+            bin/sunbird \
+            bin/apply_extra \
+            bin/unbrotli \
+            bin/wl-copy \
+            bin/xclip \
+            lib/libphoenix.so \
+            lib/girepository-1.0/AyatanaAppIndicator3-0.1.typelib \
+            share/sunbird/discord-version \
+            share/applications/io.github.bruglet.Sunbird.desktop \
+            share/metainfo/io.github.bruglet.Sunbird.metainfo.xml
+          do
+            test -e "build-dir/files/$path" || { echo "Missing build-dir/files/$path" >&2; exit 1; }
+          done
+
+          # Verify unbrotli inside the target runtime using a deterministic test vector.
+          decoded=$(printf '%s' 'iwmAc3VuYmlyZC11bmJyb3RsaS1vawoD' | base64 -d | flatpak build build-dir /app/bin/unbrotli)
+          test "$decoded" = "sunbird-unbrotli-ok" || { echo "Unexpected unbrotli output: $decoded" >&2; exit 1; }
+
+          # Verify GPG signature and .flatpakrepo metadata against the local OSTree repo.
+          sed "s|^Url=.*|Url=file://$PWD/site/repo|" site/sunbird.flatpakrepo > /tmp/test.flatpakrepo
+          flatpak remote-add --user --if-not-exists ci-test /tmp/test.flatpakrepo
+          trap 'flatpak remote-delete --user --force ci-test >/dev/null 2>&1 || true; rm -f /tmp/test.flatpakrepo' EXIT
+          flatpak remote-ls --user ci-test --columns=application | grep -qx 'io.github.bruglet.Sunbird'
+
+      - name: Clean up GPG keyring
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/gnupg"
+
+      - name: Upload Pages site artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-site
+          path: site
+          include-hidden-files: true
+          if-no-files-found: error
+
+  deploy:
+    needs:
+      - check-updates
+      - build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages-site
+          path: site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e3f51346 # v5.0.1

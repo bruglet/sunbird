@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.bruglet.Sunbird</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>EUPL-1.2</project_license>
+  <name>Sunbird</name>
+  <summary>Discord Phoenix with the Sunbird plugin runtime</summary>
+  <developer id="io.github.bruglet">
+    <name>bruglet</name>
+  </developer>
+  <description>
+    <p>
+      Unofficial Flatpak packaging of Discord Phoenix with the matching Sunbird
+      plugin runtime (libphoenix.so) preloaded.
+    </p>
+    <p>
+      Discord Phoenix is proprietary software and is not redistributed in this
+      Flatpak repository; Flatpak downloads it directly from Discord's CDN via
+      extra-data during installation and updates, verified against the pinned
+      SHA-256 checksum.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.bruglet.Sunbird.desktop</launchable>
+  <url type="homepage">https://github.com/bruglet/sunbird</url>
+  <url type="bugtracker">https://github.com/bruglet/sunbird/issues</url>
+  <url type="vcs-browser">https://github.com/sunbird-tools/sunbird</url>
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.101321+v0.8.5" date="2026-12-18">
+      <description>
+        <p>Discord Phoenix 2.0.101321 with Sunbird v0.8.5 (2026.12.17.1810-f215d3acb).</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if command -v brotli >/dev/null 2>&1; then
+   brotli -dc discord-phoenix.distro | tar -x --strip-components=1 files
+else
+   /app/bin/unbrotli < discord-phoenix.distro | tar -x --strip-components=1 files
+fi
+rm -f discord-phoenix.distro
