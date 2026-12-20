@@ -162,7 +162,7 @@ jobs:
             bin/apply_extra \
             bin/unbrotli \
             bin/wl-copy \
-            bin/xclip \
+            bin/xsel \
             lib/libphoenix.so \
             lib/girepository-1.0/AyatanaAppIndicator3-0.1.typelib \
             share/sunbird/discord-version \
