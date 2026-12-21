@@ -65,6 +65,7 @@ use phoenix_sigs::{
       },
       chat::{
          self,
+         DeleteCommand,
          PaneCommands,
       },
       commands::{
@@ -431,6 +432,8 @@ pub static BUILTIN_SECTIONS: Locator<BuiltinSections> =
 pub static GUILD_AFK: Locator<GuildAfk> =
    Locator::new("call_idle::guild_afk", |ix| call_idle::guild_afk(ix));
 pub static VIEWS: Locator<Views> = Locator::new("views::views", |ix| views::views(ix));
+pub static DELETE_COMMAND: Locator<DeleteCommand> =
+   Locator::new("chat::delete_command", |ix| chat::delete_command(ix));
 pub static PANE_COMMANDS: Locator<PaneCommands> =
    Locator::new("chat::pane_commands", |ix| chat::pane_commands(ix));
 pub static AVATAR_VIEWER: Locator<AvatarViewer> =
@@ -474,7 +477,7 @@ pub static RAIL_FOLDERS: Locator<rail::Folders> =
    Locator::new("rail::folders", |ix| rail::folders(ix));
 pub static FOLDER_TRANSITION: Locator<usize> =
    Locator::new("rail::folder_transition", |ix| rail::folder_transition(ix));
-pub static FOLDER_AREA: Locator<usize> =
+pub static FOLDER_AREA: Locator<rail::FolderArea> =
    Locator::new("rail::folder_area", |ix| rail::folder_area(ix));
 pub static RAIL_TOOLTIPS: Locator<Vec<rail::Tooltip>> =
    Locator::new("rail::tooltips", |ix| rail::tooltips(ix));
@@ -624,6 +627,7 @@ pub fn prefetch(ix: &LazyIndex<'_>) {
       &BUILTIN_SECTIONS,
       &GUILD_AFK,
       &VIEWS,
+      &DELETE_COMMAND,
       &PANE_COMMANDS,
       &SCENE_DRAW,
       #[cfg(all(windows, x86_desktop))]
