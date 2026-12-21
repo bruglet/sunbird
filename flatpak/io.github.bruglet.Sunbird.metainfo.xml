@@ -30,6 +30,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.0.101652+v0.8.6" date="2026-12-21">
+      <description>
+        <p>Discord Phoenix 2.0.101652 with Sunbird v0.8.6 (2026.12.21.0050-9db86e4db).</p>
+      </description>
+    </release>
     <release version="2.0.101321+v0.8.5" date="2026-12-18">
       <description>
         <p>Discord Phoenix 2.0.101321 with Sunbird v0.8.5 (2026.12.17.1810-f215d3acb).</p>

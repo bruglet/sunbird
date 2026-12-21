@@ -1,11 +1,11 @@
 {
-  "discord_version": "2.0.101321",
-  "discord_url": "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101321/full.distro",
-  "discord_sha256": "50cbc79631bd1f426f01b775333c0c2d579aa4e565c227d8bbb5fe38c6128577",
-  "discord_size": 319987307,
-  "sunbird_release": "v0.8.5",
-  "sunbird_loader_version": "2026.12.17.1810-f215d3acb",
-  "sunbird_loader_url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.5/libphoenix-linux-x86_64.so",
-  "sunbird_loader_sha256": "fb9db6669423ca03dccc7f23f437d2c698cccb443d666570ad1a56ef04948658",
-  "published_date": "2026-12-18"
+  "discord_version": "2.0.101652",
+  "discord_url": "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101652/full.distro",
+  "discord_sha256": "517779a5488151314e0a28b02376509be896c05ecbfe235fd062693bf91a64dd",
+  "discord_size": 327182545,
+  "sunbird_release": "v0.8.6",
+  "sunbird_loader_version": "2026.12.21.0050-9db86e4db",
+  "sunbird_loader_url": "https://github.com/sunbird-tools/sunbird/releases/download/v0.8.6/libphoenix-linux-x86_64.so",
+  "sunbird_loader_sha256": "34d0d5d039e6b7723dda61413c3d82d79bd25023c2afc6b6f332ef44466dc6b0",
+  "published_date": "2026-12-21"
 }

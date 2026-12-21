@@ -86,17 +86,17 @@ modules:
         filename: discord-phoenix.distro
         only-arches:
           - x86_64
-        url: https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101321/full.distro
-        sha256: 50cbc79631bd1f426f01b775333c0c2d579aa4e565c227d8bbb5fe38c6128577
-        size: 319987307
+        url: https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101652/full.distro
+        sha256: 517779a5488151314e0a28b02376509be896c05ecbfe235fd062693bf91a64dd
+        size: 327182545
       # END: auto-updated discord-phoenix extra-data
       # BEGIN: auto-updated libphoenix loader
       - type: file
         dest-filename: libphoenix.so
         only-arches:
           - x86_64
-        url: https://github.com/sunbird-tools/sunbird/releases/download/v0.8.5/libphoenix-linux-x86_64.so
-        sha256: fb9db6669423ca03dccc7f23f437d2c698cccb443d666570ad1a56ef04948658
+        url: https://github.com/sunbird-tools/sunbird/releases/download/v0.8.6/libphoenix-linux-x86_64.so
+        sha256: 34d0d5d039e6b7723dda61413c3d82d79bd25023c2afc6b6f332ef44466dc6b0
       # END: auto-updated libphoenix loader
       - type: file
         path: apply_extra
