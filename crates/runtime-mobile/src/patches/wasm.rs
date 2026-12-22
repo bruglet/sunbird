@@ -203,7 +203,8 @@ const fn decorated(decoration: Decoration) -> Option<Target> {
       | Decoration::MessageEdits
       | Decoration::MessageRow
       | Decoration::MessageMedia
-      | Decoration::MessageToolbar => None,
+      | Decoration::MessageToolbar
+      | Decoration::ComposerCount => None,
    }
 }
 
@@ -314,12 +315,15 @@ pub fn action_added(action: &WasmAction) -> Result<(), UiRefusal> {
    Ok(())
 }
 
-/// Moves wasm action `id` to the top of the message menu, refusing one in
-/// another menu.
+/// Moves wasm action `id` to the top of the message or channel menu, refusing
+/// one in another menu.
 pub fn action_to_top(id: u64) -> Result<(), UiRefusal> {
    let contribution = contributions().get(&Owned::Action(id)).copied();
    contribution
-      .is_some_and(|contribution| retarget(contribution, Target::Action, Target::ActionTop))
+      .is_some_and(|contribution| {
+         retarget(contribution, Target::Action, Target::ActionTop)
+            || retarget(contribution, Target::ChannelAction, Target::ChannelActionTop)
+      })
       .then_some(())
       .ok_or(UiRefusal::NotOnThisPlatform)
 }

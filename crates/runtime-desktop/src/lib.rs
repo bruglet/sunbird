@@ -5,6 +5,8 @@
 #![cfg(any(windows, target_os = "macos", target_os = "linux"))]
 
 mod accessories;
+#[cfg(any(x86_desktop, target_os = "macos"))]
+mod autoscroll;
 mod avatar_viewer;
 mod backdrop;
 mod badges;
@@ -14,6 +16,7 @@ mod call_buttons;
 mod call_idle;
 mod channel_gate;
 mod channels;
+#[cfg(x86_desktop)] mod char_count;
 mod clients;
 mod codecs;
 mod commands;
@@ -43,6 +46,17 @@ mod edits;
 mod emoji;
 #[cfg(x86_desktop)]
 mod favorite_media;
+#[cfg(x86_desktop)]
+mod media_actions;
+/// Only x86 builds hook the favorite star the buttons sit beside.
+#[cfg(not(x86_desktop))]
+mod media_actions {
+   pub const fn active() -> bool {
+      false
+   }
+
+   pub const fn note_row(_message: u64, _event: *const std::ffi::c_void) {}
+}
 mod fetch;
 mod floating_panels;
 mod folder_column;
@@ -118,6 +132,7 @@ mod stream;
 #[cfg(all(windows, x86_desktop))]
 mod stream_source;
 mod super_reactions;
+mod timestamps;
 #[cfg(target_os = "linux")]
 mod titlebar;
 mod toolbar;
@@ -197,6 +212,7 @@ use phoenix_runtime::{
    WasmCompletions,
    WasmDecorator,
    WasmGifAction,
+   WasmMediaAction,
    WasmTab,
    account::FrontAccount,
    discord::{
@@ -259,6 +275,7 @@ const fn panel_chrome(look: &FloatingPanelLook) -> floating_panels::Chrome {
       drag_anywhere: look.drag_anywhere,
       minimizable:   look.minimizable,
       closable:      look.closable,
+      close_outside: look.close_outside,
       max_height:    look.max_height,
       width:         look.width,
       min_width:     look.min_width,
@@ -560,6 +577,8 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    #[cfg(any(x86_desktop, target_os = "macos"))]
    feature("gpui_shortcuts", || gpui_shortcuts::install(&image, &ix));
    #[cfg(any(x86_desktop, target_os = "macos"))]
+   feature("autoscroll", || autoscroll::install(&image, &ix));
+   #[cfg(any(x86_desktop, target_os = "macos"))]
    feature("ctrl_enter", || ctrl_enter::install(&image, &ix));
    feature("modal_dismiss", || modal::install_dismiss(&ix));
    if X86_CODE {
@@ -612,6 +631,7 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    feature("server_list", || server_list::install(&image, &ix));
    feature("dm_list", || dm_list::install(&image, &ix));
    feature("avatar_viewer", || avatar_viewer::install(&image, &ix));
+   feature("timestamps", || timestamps::install(&image, &ix));
    #[cfg(x86_desktop)]
    feature("favorite_media", || favorite_media::install(&image, &ix));
    feature("icons", || icons::install(&image, &ix));
@@ -647,6 +667,8 @@ pub fn prepare(home: &Path) -> Result<(), Error> {
    feature("wheel", || wheel::install(&image, &ix));
    #[cfg(x86_desktop)]
    feature("message_fade", || message_fade::install(&image, &ix));
+   #[cfg(x86_desktop)]
+   feature("char_count", || char_count::install(&image, &ix));
    feature("call_buttons", || call_buttons::install(&image, &ix));
    feature("call_idle_dm", || call_idle::install_dm(&image, &ix));
    feature("call_idle_afk", || call_idle::install_guild_afk(&image, &ix));
@@ -1365,6 +1387,7 @@ impl Platform for Desktop {
          Tweak::UnlockStreamQuality => Hold::StreamQuality,
          Tweak::WheelLineHeight => Hold::WheelLineHeight,
          Tweak::NativeTitlebar => Hold::NativeTitlebar,
+         Tweak::MiddleClickAutoscroll => Hold::Autoscroll,
          Tweak::NoAnimationMessageFade => Hold::NoMessageFade,
          Tweak::CtrlEnterSend => Hold::CtrlEnterSend,
          Tweak::GifPaste => Hold::GifPaste,
@@ -1568,11 +1591,17 @@ impl Platform for Desktop {
             looks::set_fonts(owner, main, mono);
             Ok(())
          },
+         Look::Timestamps(formats) => {
+            timestamps::set(id, formats.clone())
+               .then_some(())
+               .ok_or_else(|| LookError::Failed("message timestamps aren't found".to_owned()))
+         },
       }
    }
 
    fn drop_look(&self, id: u64) {
       looks::release(&looks::Owner::Wasm(id));
+      timestamps::release(id);
    }
 
    fn open_themes_folder(&self) -> Result<(), LookError> {
@@ -1708,6 +1737,7 @@ impl Platform for Desktop {
          on_reload_all:    Some(Arc::new(phoenix_runtime::reload_all)),
          on_check_updates: Some(Arc::new(phoenix_runtime::update::check_now)),
          on_safe_restart:  Some(Arc::new(safe_mode::restart_without_plugins)),
+         show_icon:        config::load().tray_icon,
       });
       if let Some(reason) = safe_mode::reason() {
          let why = match reason {
@@ -1743,7 +1773,7 @@ impl Platform for Desktop {
       let config = config::load();
       if config.auto_update {
          std::thread::spawn(|| {
-            phoenix_runtime::update::check_and_notify();
+            phoenix_runtime::update::check_and_apply_plugins();
             recovery::refresh_launcher();
          });
       }
@@ -2128,6 +2158,23 @@ impl Platform for Desktop {
       gif_menu::removed(action.id);
    }
 
+   fn media_action_added(&self, action: &WasmMediaAction) -> Result<(), UiRefusal> {
+      #[cfg(x86_desktop)]
+      return media_actions::added(action);
+      #[cfg(not(x86_desktop))]
+      {
+         let _ = action;
+         Err(UiRefusal::NotFoundInThisBuild)
+      }
+   }
+
+   fn media_action_removed(&self, action: &WasmMediaAction) {
+      #[cfg(x86_desktop)]
+      media_actions::removed(action.id);
+      #[cfg(not(x86_desktop))]
+      let _ = action;
+   }
+
    fn completions_added(&self, rows: WasmCompletions) -> Result<(), UiRefusal> {
       completions::added(rows)
    }
@@ -2200,6 +2247,10 @@ fn redecorate(decoration: Decoration, id: Option<u64>) {
       | Decoration::MessageMedia => accessories::redecorate(id),
       Decoration::ServerTooltip => server_tooltip::redecorate(id),
       Decoration::ProfileSection => {},
+      #[cfg(x86_desktop)]
+      Decoration::ComposerCount => char_count::redecorate(),
+      #[cfg(not(x86_desktop))]
+      Decoration::ComposerCount => {},
       Decoration::MemberName
       | Decoration::AuthorName
       | Decoration::ChannelStart

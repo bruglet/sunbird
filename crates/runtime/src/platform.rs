@@ -214,6 +214,10 @@ pub enum Tweak {
    /// Wheel scrolling in the message and DM lists goes GPUI's line height per
    /// line, as Settings does, in place of a fixed 53/3 px. Linux only.
    WheelLineHeight,
+   /// A middle press scrolls the box under it toward the pointer until the
+   /// next press, or until the button is let go after a drag. x86-64 and
+   /// macOS.
+   MiddleClickAutoscroll,
    /// New and deleted messages appear and disappear without fading.
    NoAnimationMessageFade,
    /// In a message box Enter starts a new line and Ctrl+Enter sends.
@@ -327,6 +331,7 @@ impl FromStr for Tweak {
          "spotify-free-listen-along" => Self::SpotifyFreeListenAlong,
          "unlock-stream-quality" => Self::UnlockStreamQuality,
          "wheel-line-height" => Self::WheelLineHeight,
+         "middle-click-autoscroll" => Self::MiddleClickAutoscroll,
          "no-animation-message-fade" => Self::NoAnimationMessageFade,
          "ctrl-enter-send" => Self::CtrlEnterSend,
          "gif-paste" => Self::GifPaste,
@@ -407,6 +412,8 @@ pub enum Decoration {
    MessageToolbar,
    /// A message's pictures, which a drawing turns gray, by message id.
    MessageMedia,
+   /// The character count under the message box, by `limit << 32 | length`.
+   ComposerCount,
 }
 
 /// An icon a decoration draws, filled with `color` (32-bit ARGB). Phones show
@@ -620,6 +627,8 @@ pub struct FloatingPanelLook {
    /// Which header controls it draws.
    pub minimizable:   bool,
    pub closable:      bool,
+   /// Whether a press outside the panel closes it, as its close control does.
+   pub close_outside: bool,
    /// How tall its body may grow before it scrolls.
    pub max_height:    PanelHeight,
 }
@@ -1034,6 +1043,14 @@ pub struct WasmGifAction {
    pub row:    ChoiceSpec,
 }
 
+/// A wasm plugin's button on the images and videos in messages.
+#[derive(Clone, Debug)]
+pub struct WasmMediaAction {
+   pub id:     u64,
+   pub plugin: String,
+   pub row:    ChoiceSpec,
+}
+
 /// The GIF a picker menu row was pressed on.
 #[derive(Clone, Debug)]
 pub struct PickedGif {
@@ -1087,12 +1104,14 @@ pub struct ThemeInfo {
    pub author:      Option<String>,
 }
 
-/// Colors or fonts a wasm plugin sets, taken back by the id it set them with.
+/// Colors, fonts or message timestamps a wasm plugin sets, taken back by the
+/// id it set them with.
 #[derive(Clone, Debug)]
 pub enum Look {
    ThemeFile(String),
    ThemeCss(String),
    Fonts { main: String, mono: String },
+   Timestamps(crate::timestamps::Timestamps),
 }
 
 /// A picker under the message box whose presses plugins take.
@@ -1753,6 +1772,14 @@ pub trait Platform: Sync {
    }
 
    fn gif_action_removed(&self, _action: &WasmGifAction) {}
+
+   /// Adds `action` as a button on the media in messages. Pressing it reaches
+   /// [`crate::wasm_media_press`].
+   fn media_action_added(&self, _action: &WasmMediaAction) -> Result<(), UiRefusal> {
+      Err(UiRefusal::NotOnThisPlatform)
+   }
+
+   fn media_action_removed(&self, _action: &WasmMediaAction) {}
 
    /// Adds `completions` to the message box's `:` autocomplete.
    fn completions_added(&self, _completions: WasmCompletions) -> Result<(), UiRefusal> {

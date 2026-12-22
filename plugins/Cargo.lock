@@ -90,6 +90,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "character-counter"
+version = "0.1.0"
+dependencies = [
+ "sunbird-sdk",
+]
+
+[[package]]
 name = "clear-urls"
 version = "0.4.0"
 dependencies = [
@@ -132,6 +139,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "custom-timestamps"
+version = "0.1.0"
+dependencies = [
+ "sunbird-sdk",
+]
+
+[[package]]
 name = "dearrow"
 version = "0.3.1"
 dependencies = [
@@ -154,6 +168,13 @@ dependencies = [
 
 [[package]]
 name = "double-click-voice-channel"
+version = "0.1.0"
+dependencies = [
+ "sunbird-sdk",
+]
+
+[[package]]
+name = "edit-users"
 version = "0.1.0"
 dependencies = [
  "sunbird-sdk",
@@ -376,6 +397,13 @@ dependencies = [
 
 [[package]]
 name = "message-tags"
+version = "0.1.0"
+dependencies = [
+ "sunbird-sdk",
+]
+
+[[package]]
+name = "middle-click-autoscroll"
 version = "0.1.0"
 dependencies = [
  "sunbird-sdk",
