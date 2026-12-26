@@ -95,8 +95,8 @@ modules:
         dest-filename: libphoenix.so
         only-arches:
           - x86_64
-        url: https://github.com/sunbird-tools/sunbird/releases/download/v0.8.7/libphoenix-linux-x86_64.so
-        sha256: d630ccae77adba916bfafa21b32157cec57a692618cd0d490e706c737c5cab9c
+        url: https://github.com/sunbird-tools/sunbird/releases/download/v0.8.8/libphoenix-linux-x86_64.so
+        sha256: 42016b6e3e1e572b73f66535ac4691fa92c93b2dbdcf6d3b14e1f18e58b8d08c
       # END: auto-updated libphoenix loader
       - type: file
         path: apply_extra
